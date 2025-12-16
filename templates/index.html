@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScholarShield | Student Safety</title>
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --primary: #4361ee;       /* Trustworthy Blue */
+            --secondary: #3f37c9;     /* Deep Blue */
+            --bg: #f8f9fa;            /* Clean Off-White */
+            --card-bg: #ffffff;
+            --text-main: #2b2d42;
+            --text-light: #8d99ae;
+            --danger: #ef233c;
+            --warning: #ffb703;
+            --safe: #06d6a0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* --- MAIN CONTAINER --- */
+        .app-container {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 700px;
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+
+        /* --- HEADER --- */
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            padding: 30px;
+            text-align: center;
+            color: white;
+        }
+        .header h1 { font-size: 2rem; margin-bottom: 10px; letter-spacing: 1px; }
+        .header p { font-size: 0.95rem; opacity: 0.9; }
+
+        /* --- INPUT AREA --- */
+        .content { padding: 30px; }
+        
+        .input-group { margin-bottom: 25px; }
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--text-main);
+            font-size: 0.9rem;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            resize: none;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+        textarea:focus { outline: none; border-color: var(--primary); }
+        textarea::placeholder { color: #adb5bd; }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+        button:hover { background-color: var(--secondary); }
+        button:active { transform: scale(0.98); }
+        
+        /* --- RESULTS SECTION (Hidden by default) --- */
+        #result-area {
+            display: none;
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 1px solid #e9ecef;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .score-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        .risk-badge {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 800;
+            padding: 5px 10px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.3);
+            color: white;
+        }
+
+        .score-number { font-size: 2.5rem; font-weight: 800; color: white; }
+        
+        .analysis-list { list-style: none; }
+        .analysis-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid #f1f3f5;
+            display: flex;
+            align-items: flex-start;
+        }
+        .analysis-list li::before {
+            content: '⚠️';
+            margin-right: 12px;
+        }
+        .analysis-list li:last-child { border-bottom: none; }
+
+        /* --- STATE CLASSES --- */
+        .state-safe { background-color: var(--safe); }
+        .state-medium { background-color: var(--warning); color: #4a3b00; }
+        .state-high { background-color: var(--danger); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .loading { opacity: 0.6; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="header">
+        <h1>🛡️ ScholarShield</h1>
+        <p>Paste suspicious emails or texts below to scan for threats.</p>
+    </div>
+
+    <div class="content">
+        <div class="input-group">
+            <label for="text-input">Message Content</label>
+            <textarea id="text-input" placeholder="e.g. 'URGENT: Your tuition payment failed. Click here to verify...'"></textarea>
+        </div>
+
+        <button id="analyze-btn" onclick="analyzeRisk()">Analyze Message</button>
+
+        <div id="result-area">
+            <div id="score-card" class="score-card">
+                <div>
+                    <div id="risk-label" class="risk-badge">SAFE</div>
+                    <div style="color: white; font-size: 0.9rem; margin-top:5px;">Risk Score</div>
+                </div>
+                <div id="score-val" class="score-number">0</div>
+            </div>
+
+            <label>Detection Details</label>
+            <ul id="reasons-list" class="analysis-list">
+                </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function analyzeRisk() {
+        const text = document.getElementById('text-input').value;
+        const btn = document.getElementById('analyze-btn');
+        const resultArea = document.getElementById('result-area');
+        
+        if (!text.trim()) {
+            alert("Please paste some text first!");
+            return;
+        }
+
+        // UI Loading State
+        btn.textContent = "Scanning...";
+        btn.classList.add('loading');
+        resultArea.style.display = 'none';
+
+        try {
+            // Call the Flask Backend
+            const response = await fetch('/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: text })
+            });
+            
+            const data = await response.json();
+            
+            // Update UI with Data
+            renderResults(data);
+        } catch (error) {
+            console.error('Error:', error);
+            alert("Could not connect to the detection engine.");
+        } finally {
+            // Reset Button
+            btn.textContent = "Analyze Message";
+            btn.classList.remove('loading');
+        }
+    }
+
+    function renderResults(data) {
+        const scoreCard = document.getElementById('score-card');
+        const scoreVal = document.getElementById('score-val');
+        const riskLabel = document.getElementById('risk-label');
+        const list = document.getElementById('reasons-list');
+        const resultArea = document.getElementById('result-area');
+
+        // 1. Set Score & Label
+        scoreVal.textContent = data.score;
+        riskLabel.textContent = data.risk_level;
+
+        // 2. Set Colors based on Risk
+        scoreCard.className = 'score-card'; // Reset classes
+        if (data.score > 60) scoreCard.classList.add('state-high');
+        else if (data.score > 20) scoreCard.classList.add('state-medium');
+        else scoreCard.classList.add('state-safe');
+
+        // 3. Populate List
+        list.innerHTML = '';
+        if (data.explanation.length === 0) {
+            list.innerHTML = `<li style="border:none;">✅ No threats detected. This message looks clean.</li>`;
+            // Remove warning icon from the safe message
+            list.querySelector('li').style.setProperty('padding-left', '0'); 
+            const style = document.createElement('style');
+            style.innerHTML = '#reasons-list li::before { content: none; }';
+            list.appendChild(style);
+        } else {
+            // Reset style for warnings
+            const style = document.createElement('style');
+            style.innerHTML = '#reasons-list li::before { content: "⚠️"; margin-right: 12px; }';
+            list.appendChild(style);
+            
+            data.explanation.forEach(reason => {
+                const li = document.createElement('li');
+                li.textContent = reason;
+                list.appendChild(li);
+            });
+        }
+
+        // 4. Show Results
+        resultArea.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
